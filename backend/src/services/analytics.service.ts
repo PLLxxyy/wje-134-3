@@ -7,13 +7,14 @@ export interface CostAnalysisSummary {
   materialCostTotal: string;
   equipmentCostTotal: string;
   otherCostTotal: string;
+  approvedChangeTotal: string;
   totalCost: string;
   profitLossAnalysis: string;
 }
 
 @Injectable()
 export class AnalyticsService {
-  summarize(costItems: CostItem[], approvedBudgetTotal: number): CostAnalysisSummary {
+  summarize(costItems: CostItem[], approvedBudgetTotal: number, approvedChangeTotal: number): CostAnalysisSummary {
     const buckets = {
       labor: 0,
       material: 0,
@@ -26,18 +27,20 @@ export class AnalyticsService {
       buckets[bucket] += Number(item.actualAmount);
     }
 
-    const totalCost = Number(sumMoney([buckets.labor, buckets.material, buckets.equipment, buckets.other]));
+    const actualCostTotal = Number(sumMoney([buckets.labor, buckets.material, buckets.equipment, buckets.other]));
+    const totalCost = Number(sumMoney([actualCostTotal, approvedChangeTotal]));
     const delta = approvedBudgetTotal - totalCost;
     const profitLossAnalysis =
       delta >= 0
-        ? `当前成本低于预算 ${toMoney(delta)}，项目成本处于可控区间。`
-        : `当前成本超出预算 ${toMoney(Math.abs(delta))}，需复核异常成本和变更单。`;
+        ? `当前成本（含已审批变更 ${toMoney(approvedChangeTotal)}）低于预算 ${toMoney(delta)}，项目成本处于可控区间。`
+        : `当前成本（含已审批变更 ${toMoney(approvedChangeTotal)}）超出预算 ${toMoney(Math.abs(delta))}，需复核异常成本和变更单。`;
 
     return {
       laborCostTotal: toMoney(buckets.labor),
       materialCostTotal: toMoney(buckets.material),
       equipmentCostTotal: toMoney(buckets.equipment),
       otherCostTotal: toMoney(buckets.other),
+      approvedChangeTotal: toMoney(approvedChangeTotal),
       totalCost: toMoney(totalCost),
       profitLossAnalysis
     };

@@ -27,6 +27,9 @@ export class CostReport {
   @Column({ name: 'other_cost_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
   otherCostTotal: string;
 
+  @Column({ name: 'approved_change_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  approvedChangeTotal: string;
+
   @Column({ name: 'total_cost', type: 'numeric', precision: 14, scale: 2, default: 0 })
   totalCost: string;
 

@@ -4,7 +4,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CostReport } from '../models/costReport.entity';
 import { ProjectBudget } from '../models/budget.entity';
-import { AuditAction, ReportPeriod, ReportType } from '../types/enums';
+import { ChangeOrder } from '../models/changeOrder.entity';
+import { AuditAction, ChangeOrderStatus, ReportPeriod, ReportType } from '../types/enums';
 import { RequestContext } from '../types/interfaces';
 import { AuditLogService } from './auditLog.service';
 import { AnalyticsService } from './analytics.service';
@@ -23,6 +24,8 @@ export class ReportService {
     private readonly reportRepository: Repository<CostReport>,
     @InjectRepository(ProjectBudget)
     private readonly budgetRepository: Repository<ProjectBudget>,
+    @InjectRepository(ChangeOrder)
+    private readonly changeOrderRepository: Repository<ChangeOrder>,
     private readonly analyticsService: AnalyticsService,
     private readonly auditLogService: AuditLogService,
     private readonly redisService: RedisService,
@@ -49,7 +52,13 @@ export class ReportService {
     });
     const costItems = budgets.flatMap((budget) => budget.costItems);
     const approvedBudgetTotal = budgets.reduce((sum, budget) => sum + Number(budget.totalAmount), 0);
-    const summary = this.analyticsService.summarize(costItems, approvedBudgetTotal);
+
+    const approvedChanges = await this.changeOrderRepository.find({
+      where: { projectId: input.projectId, status: ChangeOrderStatus.Approved }
+    });
+    const approvedChangeTotal = approvedChanges.reduce((sum, co) => sum + Number(co.changeAmount), 0);
+
+    const summary = this.analyticsService.summarize(costItems, approvedBudgetTotal, approvedChangeTotal);
 
     const report = this.reportRepository.create({
       projectId: input.projectId,
@@ -59,6 +68,7 @@ export class ReportService {
       materialCostTotal: summary.materialCostTotal,
       equipmentCostTotal: summary.equipmentCostTotal,
       otherCostTotal: summary.otherCostTotal,
+      approvedChangeTotal: summary.approvedChangeTotal,
       totalCost: summary.totalCost,
       profitLossAnalysis: summary.profitLossAnalysis,
       generatedAt: new Date()
