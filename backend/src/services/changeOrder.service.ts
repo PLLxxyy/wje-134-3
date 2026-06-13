@@ -6,6 +6,7 @@ import { AuditAction, ChangeOrderStatus, ChangeType } from '../types/enums';
 import { AuthenticatedUser, RequestContext } from '../types/interfaces';
 import { calculateChangedAmount, toMoney } from '../utils/calculator';
 import { AuditLogService } from './auditLog.service';
+import { RedisService } from './redis.service';
 
 export interface CreateChangeOrderInput {
   projectId: string;
@@ -21,7 +22,8 @@ export class ChangeOrderService {
   constructor(
     @InjectRepository(ChangeOrder)
     private readonly changeOrderRepository: Repository<ChangeOrder>,
-    private readonly auditLogService: AuditLogService
+    private readonly auditLogService: AuditLogService,
+    private readonly redisService: RedisService
   ) {}
 
   async list(projectId?: string): Promise<ChangeOrder[]> {
@@ -82,6 +84,9 @@ export class ChangeOrderService {
     changeOrder.approvedAt = new Date();
 
     const saved = await this.changeOrderRepository.save(changeOrder);
+    if (approved) {
+      await this.redisService.deleteByPattern(`reports:${changeOrder.projectId}:*`);
+    }
     await this.writeAudit(approved ? AuditAction.ChangeOrderApproved : AuditAction.ChangeOrderRejected, saved, context, {
       approverId: reviewer.id
     });
